@@ -1,3 +1,4 @@
+using DataGateOpenVpnManager.Models;
 using DataGateOpenVpnManager.Controllers;
 using DataGateOpenVpnManager.Helpers;
 using DataGateOpenVpnManager.Services.Interfaces;
@@ -75,6 +76,37 @@ public class OvpnFileControllerTests
         var response = Assert.IsType<ApiResponse<OvpnFileMetadata>>(okResult.Value);
         Assert.True(response.Success);
         Assert.Equal(metadata.CommonName, response.Data!.CommonName);
+    }
+
+    [Fact]
+    public async Task RevokeOvpnFile_WhenCertificateMissing_ReturnsNotFoundWithCode()
+    {
+        var request = new RevokeOvpnFileRequest { CommonName = "client1", OvpnFileName = "client1.ovpn", OvpnFilePath = "/path/client1.ovpn" };
+        _pathResolverMock.Setup(p => p.GetEasyRsaPath()).Returns("/easy-rsa");
+        _ovpnFileServiceMock.Setup(s => s.RevokeOvpnFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new CertificateNotFoundException("client1", "/pki/issued/client1.crt"));
+        var controller = new OvpnFileController(_ovpnFileServiceMock.Object, _pathResolverMock.Object, _loggerMock.Object);
+
+        var result = await controller.RevokeOvpnFile(request, CancellationToken.None);
+
+        var notFound = Assert.IsType<NotFoundObjectResult>(result.Result);
+        var response = Assert.IsType<ApiResponse<OvpnFileMetadata>>(notFound.Value);
+        Assert.StartsWith(CertificateNotFoundException.ErrorPrefix, response.Message);
+    }
+
+    [Fact]
+    public async Task RevokeOvpnFileWithoutCertificate_UsesWithoutCertificatePath()
+    {
+        var request = new RevokeOvpnFileRequest { CommonName = "client1", OvpnFileName = "client1.ovpn", OvpnFilePath = "/path/client1.ovpn" };
+        _pathResolverMock.Setup(p => p.GetEasyRsaPath()).Returns("/easy-rsa");
+        _ovpnFileServiceMock.Setup(s => s.RevokeOvpnFileWithoutCertificate(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OvpnFileMetadata { CommonName = "client1" });
+        var controller = new OvpnFileController(_ovpnFileServiceMock.Object, _pathResolverMock.Object, _loggerMock.Object);
+
+        var result = await controller.RevokeOvpnFileWithoutCertificate(request, CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result.Result);
+        _ovpnFileServiceMock.Verify(s => s.RevokeOvpnFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

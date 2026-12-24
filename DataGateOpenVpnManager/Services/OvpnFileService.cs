@@ -2,6 +2,7 @@
 using DataGateOpenVpnManager.Models;
 using DataGateOpenVpnManager.Services.EasyRsaServices.Interfaces;
 using DataGateOpenVpnManager.Services.Interfaces;
+using DataGateMonitor.SharedModels.DataGateOpenVpnManager.Cert.Responses;
 using DataGateMonitor.SharedModels.DataGateOpenVpnManager.OvpnFile.Responses;
 using Microsoft.Extensions.Options;
 
@@ -107,12 +108,34 @@ public class OvpnFileService(
         }
     }
 
-    public async Task<OvpnFileMetadata?> RevokeOvpnFile(string easyRsaPath, string commonName, 
-        string ovpnFileName, string ovpnFilePath, CancellationToken cancellationToken)
+    public Task<OvpnFileMetadata?> RevokeOvpnFile(string easyRsaPath, string commonName,
+        string ovpnFileName, string ovpnFilePath, CancellationToken cancellationToken) =>
+        RevokeOvpnFileCore(easyRsaPath, commonName, ovpnFileName, ovpnFilePath, false, cancellationToken);
+
+    public Task<OvpnFileMetadata?> RevokeOvpnFileWithoutCertificate(string easyRsaPath, string commonName,
+        string ovpnFileName, string ovpnFilePath, CancellationToken cancellationToken) =>
+        RevokeOvpnFileCore(easyRsaPath, commonName, ovpnFileName, ovpnFilePath, true, cancellationToken);
+
+    private async Task<OvpnFileMetadata?> RevokeOvpnFileCore(string easyRsaPath, string commonName,
+        string ovpnFileName, string ovpnFilePath, bool skipMissingCertificate, CancellationToken cancellationToken)
     {
         easyRsaPath = Path.GetFullPath(easyRsaPath);
-        var serverCertificate = await easyRsaService.RevokeCertificateAsync(
-            easyRsaPath, commonName, cancellationToken);
+        ServerCertificate serverCertificate;
+        try
+        {
+            serverCertificate = await easyRsaService.RevokeCertificateAsync(
+                easyRsaPath, commonName, cancellationToken);
+        }
+        catch (CertificateNotFoundException ex) when (skipMissingCertificate)
+        {
+            logger.LogWarning(ex,
+                "Certificate for {CommonName} is missing in PKI; revoking anyway (easy-rsa revoke skipped)",
+                commonName);
+            serverCertificate = new ServerCertificate
+            {
+                Message = $"Certificate not found in PKI, easy-rsa revoke skipped: {commonName}"
+            };
+        }
         
         logger.LogInformation("RevokeCertificate result: {Message} " +
                                "for CertName: {CommonName}", serverCertificate.Message, commonName);
