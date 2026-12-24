@@ -5,9 +5,9 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <ApplicationIcon>wwwroot\favicon.ico</ApplicationIcon>
-        <Version>1.2.5.115</Version>
-        <AssemblyVersion>1.2.5.115</AssemblyVersion>
-        <FileVersion>1.2.5.115</FileVersion>
+        <Version>1.2.5.116</Version>
+        <AssemblyVersion>1.2.5.116</AssemblyVersion>
+        <FileVersion>1.2.5.116</FileVersion>
         <RootNamespace>DataGateOpenVpnManager</RootNamespace>
     </PropertyGroup>
 

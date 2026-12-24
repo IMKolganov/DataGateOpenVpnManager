@@ -65,6 +65,45 @@ public class OvpnFileServiceTests
     }
 
     [Fact]
+    public async Task RevokeOvpnFile_WhenCertificateMissing_Throws_AndKeepsOvpnFile()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "OvpnRevoke_" + Guid.NewGuid().ToString("N"));
+        var ovpnPath = Path.Combine(tempDir, "client1.ovpn");
+        Directory.CreateDirectory(tempDir);
+        await File.WriteAllTextAsync(ovpnPath, "client");
+        _easyRsaMock.Setup(s => s.RevokeCertificateAsync(It.IsAny<string>(), "client1", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new CertificateNotFoundException("client1", "/pki/issued/client1.crt"));
+
+        try
+        {
+            await Assert.ThrowsAsync<CertificateNotFoundException>(() =>
+                CreateService().RevokeOvpnFile(tempDir, "client1", "client1.ovpn", ovpnPath, CancellationToken.None));
+            Assert.True(File.Exists(ovpnPath));
+        }
+        finally { Directory.Delete(tempDir, recursive: true); }
+    }
+
+    [Fact]
+    public async Task RevokeOvpnFileWithoutCertificate_WhenCertificateMissing_MovesOvpnFile()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "OvpnRevoke_" + Guid.NewGuid().ToString("N"));
+        var ovpnPath = Path.Combine(tempDir, "client1.ovpn");
+        Directory.CreateDirectory(tempDir);
+        await File.WriteAllTextAsync(ovpnPath, "client");
+        _easyRsaMock.Setup(s => s.RevokeCertificateAsync(It.IsAny<string>(), "client1", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new CertificateNotFoundException("client1", "/pki/issued/client1.crt"));
+
+        try
+        {
+            var result = await CreateService().RevokeOvpnFileWithoutCertificate(
+                tempDir, "client1", "client1.ovpn", ovpnPath, CancellationToken.None);
+            Assert.Equal("client1", result!.CommonName);
+            Assert.False(File.Exists(ovpnPath));
+        }
+        finally { Directory.Delete(tempDir, recursive: true); }
+    }
+
+    [Fact]
     public async Task RevokeOvpnFile_WhenFileMissing_StillReturnsMetadata()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "OvpnRevoke_" + Guid.NewGuid().ToString("N"));

@@ -28,7 +28,7 @@ public class EasyRsaServiceTests
 
         try
         {
-            await Assert.ThrowsAsync<FileNotFoundException>(() =>
+            await Assert.ThrowsAsync<CertificateNotFoundException>(() =>
                 service.RevokeCertificateAsync(tempDir, "missing-client", CancellationToken.None));
         }
         finally

@@ -1,3 +1,4 @@
+using DataGateOpenVpnManager.Models;
 ﻿using DataGateOpenVpnManager.Helpers;
 using DataGateOpenVpnManager.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
@@ -50,20 +51,25 @@ public class OvpnFileController(
 
     [HttpPost("revoke")]
     public async Task<ActionResult<ApiResponse<OvpnFileMetadata>>> RevokeOvpnFile([FromBody] RevokeOvpnFileRequest request, 
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, [FromQuery] bool force = false)
     {
         try
         {
             var mainPath = easyRsaPathResolver.GetEasyRsaPath();
 
-            var result = await ovpnFileService.RevokeOvpnFile(
-                mainPath,
-                request.CommonName,
-                request.OvpnFileName,
-                request.OvpnFilePath,
-                cancellationToken);
+            var result = force
+                ? await ovpnFileService.RevokeOvpnFileWithoutCertificate(
+                    mainPath, request.CommonName, request.OvpnFileName, request.OvpnFilePath, cancellationToken)
+                : await ovpnFileService.RevokeOvpnFile(
+                    mainPath, request.CommonName, request.OvpnFileName, request.OvpnFilePath, cancellationToken);
 
             return Ok(ApiResponse<OvpnFileMetadata>.SuccessResponse(result));
+        }
+        catch (CertificateNotFoundException ex)
+        {
+            logger.LogWarning(ex, "Certificate not found while revoking ovpn file for {CommonName}", request.CommonName);
+            return NotFound(ApiResponse<OvpnFileMetadata>.ErrorResponse(
+                $"{CertificateNotFoundException.ErrorPrefix}: {ex.Message}"));
         }
         catch (Exception ex)
         {
