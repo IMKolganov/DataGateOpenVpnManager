@@ -65,6 +65,34 @@ public class OvpnFileServiceTests
     }
 
     [Fact]
+    public async Task RevokeOvpnFile_WhenCertificateMissingInPki_StillMovesOvpnFileAndReturnsMetadata()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "OvpnRevoke_" + Guid.NewGuid().ToString("N"));
+        var ovpnPath = Path.Combine(tempDir, "client1.ovpn");
+        Directory.CreateDirectory(tempDir);
+        await File.WriteAllTextAsync(ovpnPath, "client");
+
+        _easyRsaMock.Setup(s => s.RevokeCertificateAsync(It.IsAny<string>(), "client1", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new FileNotFoundException("Certificate file not found: /pki/issued/client1.crt"));
+
+        var service = CreateService();
+
+        try
+        {
+            var result = await service.RevokeOvpnFile(tempDir, "client1", "client1.ovpn", ovpnPath, CancellationToken.None);
+
+            Assert.NotNull(result);
+            Assert.Equal("client1", result.CommonName);
+            Assert.False(File.Exists(ovpnPath));
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task RevokeOvpnFile_WhenFileMissing_StillReturnsMetadata()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "OvpnRevoke_" + Guid.NewGuid().ToString("N"));

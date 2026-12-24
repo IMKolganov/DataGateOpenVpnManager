@@ -2,6 +2,7 @@
 using DataGateOpenVpnManager.Models;
 using DataGateOpenVpnManager.Services.EasyRsaServices.Interfaces;
 using DataGateOpenVpnManager.Services.Interfaces;
+using DataGateMonitor.SharedModels.DataGateOpenVpnManager.Cert.Responses;
 using DataGateMonitor.SharedModels.DataGateOpenVpnManager.OvpnFile.Responses;
 using Microsoft.Extensions.Options;
 
@@ -111,9 +112,25 @@ public class OvpnFileService(
         string ovpnFileName, string ovpnFilePath, CancellationToken cancellationToken)
     {
         easyRsaPath = Path.GetFullPath(easyRsaPath);
-        var serverCertificate = await easyRsaService.RevokeCertificateAsync(
-            easyRsaPath, commonName, cancellationToken);
-        
+        ServerCertificate serverCertificate;
+        try
+        {
+            serverCertificate = await easyRsaService.RevokeCertificateAsync(
+                easyRsaPath, commonName, cancellationToken);
+        }
+        catch (FileNotFoundException ex)
+        {
+            // The certificate is already absent from the PKI (issued/*.crt), so there is nothing
+            // left for easy-rsa to revoke. Treat revocation as idempotent and still retire the .ovpn file.
+            logger.LogWarning(ex,
+                "Certificate for {CommonName} is missing in PKI; skipping easy-rsa revoke and retiring the .ovpn file",
+                commonName);
+            serverCertificate = new ServerCertificate
+            {
+                Message = $"Certificate not found in PKI, revoke skipped: {commonName}"
+            };
+        }
+
         logger.LogInformation("RevokeCertificate result: {Message} " +
                                "for CertName: {CommonName}", serverCertificate.Message, commonName);
         string revokedFilePath = MoveRevokedOvpnFile(ovpnFileName, ovpnFilePath, easyRsaPath);
