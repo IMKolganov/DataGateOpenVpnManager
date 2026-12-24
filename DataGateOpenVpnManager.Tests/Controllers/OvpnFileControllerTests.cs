@@ -95,7 +95,7 @@ public class OvpnFileControllerTests
     }
 
     [Fact]
-    public async Task RevokeOvpnFile_WhenForce_UsesWithoutCertificatePath()
+    public async Task RevokeOvpnFileWithoutCertificate_UsesWithoutCertificatePath()
     {
         var request = new RevokeOvpnFileRequest { CommonName = "client1", OvpnFileName = "client1.ovpn", OvpnFilePath = "/path/client1.ovpn" };
         _pathResolverMock.Setup(p => p.GetEasyRsaPath()).Returns("/easy-rsa");
@@ -103,7 +103,7 @@ public class OvpnFileControllerTests
             .ReturnsAsync(new OvpnFileMetadata { CommonName = "client1" });
         var controller = new OvpnFileController(_ovpnFileServiceMock.Object, _pathResolverMock.Object, _loggerMock.Object);
 
-        var result = await controller.RevokeOvpnFile(request, CancellationToken.None, force: true);
+        var result = await controller.RevokeOvpnFileWithoutCertificate(request, CancellationToken.None);
 
         Assert.IsType<OkObjectResult>(result.Result);
         _ovpnFileServiceMock.Verify(s => s.RevokeOvpnFile(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
