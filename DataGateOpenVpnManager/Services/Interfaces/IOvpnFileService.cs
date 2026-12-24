@@ -18,6 +18,10 @@ public interface IOvpnFileService
 
     Task<OvpnFileMetadata?> RevokeOvpnFile(string easyRsaPath, string commonName,
         string ovpnFileName, string ovpnFilePath, CancellationToken cancellationToken);
+
+    /// <summary>Like <c>RevokeOvpnFile</c>, but a missing certificate in the PKI is skipped instead of failing.</summary>
+    Task<OvpnFileMetadata?> RevokeOvpnFileWithoutCertificate(string easyRsaPath, string commonName,
+        string ovpnFileName, string ovpnFilePath, CancellationToken cancellationToken);
     Task<OvpnFileDownload> GetOvpnFile(
         string fileName,
         string filePath,

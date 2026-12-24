@@ -1,3 +1,4 @@
+using DataGateOpenVpnManager.Models;
 ﻿using DataGateOpenVpnManager.Helpers;
 using DataGateOpenVpnManager.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
@@ -57,17 +58,43 @@ public class OvpnFileController(
             var mainPath = easyRsaPathResolver.GetEasyRsaPath();
 
             var result = await ovpnFileService.RevokeOvpnFile(
-                mainPath,
-                request.CommonName,
-                request.OvpnFileName,
-                request.OvpnFilePath,
-                cancellationToken);
+                mainPath, request.CommonName, request.OvpnFileName, request.OvpnFilePath, cancellationToken);
+
+            return Ok(ApiResponse<OvpnFileMetadata>.SuccessResponse(result));
+        }
+        catch (CertificateNotFoundException ex)
+        {
+            logger.LogWarning(ex, "Certificate not found while revoking ovpn file for {CommonName}", request.CommonName);
+            return NotFound(ApiResponse<OvpnFileMetadata>.ErrorResponse(
+                $"{CertificateNotFoundException.ErrorPrefix}: {ex.Message}"));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error revoke ovpn file for {CommonName}", request.CommonName);
+            return BadRequest(ApiResponse<OvpnFileMetadata>.ErrorResponse(ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// Dashboard only: revokes even when the certificate is already missing in the PKI (only retires the .ovpn file).
+    /// Call it after <c>revoke</c> returned 404 CERTIFICATE_NOT_FOUND and the user confirmed "Revoke anyway".
+    /// </summary>
+    [HttpPost("revoke-without-certificate")]
+    public async Task<ActionResult<ApiResponse<OvpnFileMetadata>>> RevokeOvpnFileWithoutCertificate(
+        [FromBody] RevokeOvpnFileRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var mainPath = easyRsaPathResolver.GetEasyRsaPath();
+
+            var result = await ovpnFileService.RevokeOvpnFileWithoutCertificate(
+                mainPath, request.CommonName, request.OvpnFileName, request.OvpnFilePath, cancellationToken);
 
             return Ok(ApiResponse<OvpnFileMetadata>.SuccessResponse(result));
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Error revoke ovpn file for {CommonName}", request.CommonName);
+            logger.LogError(ex, "Error force revoke ovpn file for {CommonName}", request.CommonName);
             return BadRequest(ApiResponse<OvpnFileMetadata>.ErrorResponse(ex.Message));
         }
     }

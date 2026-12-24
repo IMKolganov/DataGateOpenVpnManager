@@ -135,7 +135,7 @@ public class EasyRsaService(
         if (!File.Exists(issuedPath))
         {
             _logger.LogWarning("Certificate file not found: {Path}", issuedPath);
-            throw new FileNotFoundException($"Certificate file not found: {issuedPath}");
+            throw new CertificateNotFoundException(commonName, issuedPath);
         }
 
         _logger.LogInformation("Revoking certificate for: {CommonName}", commonName);
